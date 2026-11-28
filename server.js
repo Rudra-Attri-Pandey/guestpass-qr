@@ -59,7 +59,7 @@ app.use(express.json({ limit: '10kb' }));
 app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, max: 120, standardHeaders: 'draft-7' }));
 
 // Sensitive-file guard: never expose secrets, store, or server internals.
-const SENSITIVE = /(\.env(\.|$)|package(-lock)?\.json|\.gitignore|(^|\/)server\.js$|\.map$|(^|\/)data\/|ledger\.json)/i;
+const SENSITIVE = /(\.env(\.|$)|package(-lock)?\.json|\.gitignore|(^|\/)server\.js$|(^|\/)supabase\.js$|(^|\/)db\.js$|\.map$|(^|\/)data\/|ledger\.json)/i;
 app.use((req, res, next) => {
   if (SENSITIVE.test(req.path)) return res.status(404).json({ error: 'Not found' });
   next();
