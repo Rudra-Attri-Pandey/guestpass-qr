@@ -1,6 +1,6 @@
 # GuestPass QR — Office Check-In (real backend)
 
-**Streamline workplace visitor management with touchless check-ins, dynamically generated QR passes, and a structured JSON visitor ledger.**
+**Touchless visitor management system featuring QR-code passes, digital check-ins, and JSON-based visitor records.**
 
 > **[Open the live app →](https://guestpass-qr.vercel.app)**
 >
