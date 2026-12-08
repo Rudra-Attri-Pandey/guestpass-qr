@@ -1,5 +1,7 @@
 # GuestPass QR — Office Check-In (real backend)
 
+[![CI](https://github.com/Rudra-Attri-Pandey/guestpass-qr/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Rudra-Attri-Pandey/guestpass-qr/actions/workflows/ci.yml)
+
 **Touchless visitor management system featuring QR-code passes, digital check-ins, and JSON-based visitor records.**
 
 > **[Open the live app →](https://guestpass-qr.vercel.app)**
