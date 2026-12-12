@@ -1,0 +1,25 @@
+# GuestPass QR
+
+> GuestPass QR is an Express web app (MIT) for touchless office visitor check-in. A check-in creates a pass with a crypto-random ID, stores it in a gitignored JSON ledger or optional Supabase PostgREST, serves a real QR-code PNG and optionally posts a best-effort Slack notice. Checkout uses the stable pass ID. There is no auth or multi-tenant support.
+
+Run locally with Node 22: `npm install`, then `npm start`, and open
+http://localhost:3014. Verify with `node --test test/api.test.cjs`; there is no
+`npm test` script yet.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/Rudra-Attri-Pandey/guestpass-qr/main/README.md): run steps, API, storage modes and the honest capability list
+- [SKILL.md](https://raw.githubusercontent.com/Rudra-Attri-Pandey/guestpass-qr/main/SKILL.md): capabilities, inputs and invocation
+- [AGENTS.md](https://raw.githubusercontent.com/Rudra-Attri-Pandey/guestpass-qr/main/AGENTS.md): repo rules, layout and commands for coding agents
+- [ROOM.md](https://raw.githubusercontent.com/Rudra-Attri-Pandey/guestpass-qr/main/ROOM.md): shared board - current state, open tasks, claim protocol
+- [CONTRIBUTING.md](https://raw.githubusercontent.com/Rudra-Attri-Pandey/guestpass-qr/main/CONTRIBUTING.md): contribution and PR expectations
+- [SECURITY.md](https://raw.githubusercontent.com/Rudra-Attri-Pandey/guestpass-qr/main/SECURITY.md): vulnerability reporting and data rules
+- [RELEASING.md](https://raw.githubusercontent.com/Rudra-Attri-Pandey/guestpass-qr/main/RELEASING.md): release readiness checklist
+- [CHANGELOG.md](https://raw.githubusercontent.com/Rudra-Attri-Pandey/guestpass-qr/main/CHANGELOG.md): unreleased changes and known limitations
+- [API regression test](https://raw.githubusercontent.com/Rudra-Attri-Pandey/guestpass-qr/main/test/api.test.cjs): the current test suite
+
+## Optional
+
+- [CLAUDE.md](https://raw.githubusercontent.com/Rudra-Attri-Pandey/guestpass-qr/main/CLAUDE.md): Claude Code entry point
+- [GEMINI.md](https://raw.githubusercontent.com/Rudra-Attri-Pandey/guestpass-qr/main/GEMINI.md): Gemini CLI and Antigravity entry point
+- [License](https://raw.githubusercontent.com/Rudra-Attri-Pandey/guestpass-qr/main/LICENSE): MIT

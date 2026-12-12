@@ -14,6 +14,24 @@ optionally pings Slack. The reception console renders from `/api/ledger`
 and checks out by stable pass ID (no row indexes — the old reversed-index
 bug is fixed by design).
 
+---
+
+## Working on this repo (humans and agents)
+
+This repo is a room: take one task from the board, finish it, and leave the
+journal entry that helps the next worker.
+
+- [`AGENTS.md`](AGENTS.md) - rules, layout and commands
+- [`SKILL.md`](SKILL.md) - task-level API and usage guide
+- [`ROOM.md`](ROOM.md) - current state, board and claim protocol
+- [`docs/JOURNAL.md`](docs/JOURNAL.md) - append-only visit history
+
+Verify a change with `node --test test/api.test.cjs`. Claude Code and Gemini
+CLI/Antigravity load `CLAUDE.md` and `GEMINI.md`; other agents can start from
+`llms.txt`.
+
+---
+
 ## Run
 
 ```bash
@@ -32,6 +50,7 @@ Copy `.env.example` to `.env` to override defaults:
 
 ## API
 
+- `GET /api/health` returns `{ ok, store: "supabase"|"json-file", simulated: false }`.
 - `POST /api/checkin` `{name, phone, purpose, host}` → `201 {pass:{id,name,host,checked_in_at,status}}`
   - Validation: name 2-100, phone 7-15 digits, purpose 2-200, host 2-100 chars → `400` otherwise.
   - ID: `GP-YYYYMMDD-XXXXXX` (crypto random), verified unique against the store.
