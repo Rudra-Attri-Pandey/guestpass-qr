@@ -6,7 +6,7 @@
 
 > **[Open the live app →](https://guestpass-qr.vercel.app)**
 >
-> Free to use, no signup. This repo is the source; the deployment runs on Vercel's free tier.
+> Free to use. This repository contains the source for the private pilot.
 
 Touchless office register: the check-in form POSTs to an Express backend,
 which stores passes in a JSON-file ledger, serves real QR-code PNGs, and
@@ -72,3 +72,16 @@ Store: dual-mode. When `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` are set, dat
 - QR is a real PNG from `qrcode`, not CSS.
 - IDs are crypto-random + uniqueness-checked, not `Math.random()` 5-digit.
 - Phone/purpose/host are validated server-side (400 on bad input).
+
+## Private pilot access
+
+Hosted deployments require HTTP Basic authentication on data routes. The
+health endpoint stays available for monitoring and omits record counts when
+private access is active. Set `APP_ACCESS_PASSWORD` to a randomly generated
+password of at least 24 characters in the server environment and redeploy.
+Use `operator` as the username and serve the app over HTTPS. If the password
+is missing or too short, hosted data routes return HTTP 503.
+
+The password grants access to the shared pilot dataset. Give it only to
+trusted operators. A public launch needs an isolated demo using synthetic
+records, or accounts with per-user authorization.
