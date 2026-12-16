@@ -65,6 +65,26 @@ app.use(cors({
 app.use(express.json({ limit: '10kb' }));
 app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, max: 120, standardHeaders: 'draft-7' }));
 
+
+const accessPassword = process.env.APP_ACCESS_PASSWORD || '';
+const hosted = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+const requireAccess = hosted || Boolean(accessPassword);
+const accessEnabled = accessPassword.length >= 24;
+const expectedAccess = crypto.createHash('sha256').update(`operator:${accessPassword}`).digest();
+
+app.use('/api', (req, res, next) => {
+  if (!requireAccess || (req.method === 'GET' && req.path === '/health')) return next();
+  if (!accessEnabled) {
+    return res.status(503).json({ error: 'Private pilot access has not been configured.' });
+  }
+  const match = /^Basic ([A-Za-z0-9+/]+={0,2})$/i.exec(req.get('Authorization') || '');
+  const supplied = match ? Buffer.from(match[1], 'base64') : Buffer.alloc(0);
+  const digest = crypto.createHash('sha256').update(supplied).digest();
+  if (match && crypto.timingSafeEqual(digest, expectedAccess)) return next();
+  res.setHeader('WWW-Authenticate', 'Basic realm="Private pilot", charset="UTF-8"');
+  return res.status(401).json({ error: 'Private pilot authorization is required.' });
+});
+
 // Sensitive-file guard: never expose secrets, store, or server internals.
 const SENSITIVE = /(\.env(\.|$)|package(-lock)?\.json|\.gitignore|(^|\/)server\.js$|(^|\/)supabase\.js$|(^|\/)db\.js$|\.map$|(^|\/)data\/|ledger\.json)/i;
 app.use((req, res, next) => {
