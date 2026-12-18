@@ -55,13 +55,37 @@ app.use(helmet({
   },
   crossOriginEmbedderPolicy: false,
 }));
-app.use(cors({
-  origin: (origin, cb) => {
-    if (!origin) return cb(null, true); // same-origin / curl / non-browser
-    if (CORS_ORIGINS.includes(origin)) return cb(null, true);
-    return cb(new Error('CORS origin not allowed'));
-  },
+// CORS: allow no-Origin requests (curl / server-to-server), same-origin browser
+// requests (Origin host === request Host, incl. Vercel preview URLs), and
+// explicitly allowlisted CORS_ORIGINS. Any other origin gets no CORS headers and
+// its state-changing request is rejected with 403 instead of an HTTP 500.
+function firstHost(v) {
+  return String(Array.isArray(v) ? v[0] : (v || '')).split(',')[0].trim().toLowerCase();
+}
+function isSameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  try {
+    const o = new URL(origin);
+    if (o.protocol !== 'http:' && o.protocol !== 'https:') return false;
+    const host = firstHost(req.headers['x-forwarded-host']) || firstHost(req.headers.host);
+    return Boolean(host) && o.host.toLowerCase() === host;
+  } catch { return false; }
+}
+function isAllowedOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  return isSameOrigin(req) || CORS_ORIGINS.includes(origin);
+}
+app.use(cors((req, cb) => {
+  cb(null, { origin: isAllowedOrigin(req) ? (req.headers.origin || false) : false });
 }));
+// Defense-in-depth: never process a state-changing request from a disallowed origin.
+app.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  if (isAllowedOrigin(req)) return next();
+  return res.status(403).json({ error: 'Cross-origin request rejected.' });
+});
 app.use(express.json({ limit: '10kb' }));
 app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, max: 120, standardHeaders: 'draft-7' }));
 
@@ -226,6 +250,8 @@ app.post('/api/checkin', async (req, res) => {
   notifySlack(pass); // fire-and-forget (async, never awaited to fail)
   return res.status(201).json({
     pass: { id: pass.id, name: pass.name, host: pass.host, checked_in_at: pass.checked_in_at, status: pass.status },
+    // Honest capability flag: Slack alerts are best-effort and the only channel; no SMS exists.
+    notify: SLACK_WEBHOOK_URL ? 'slack' : 'none',
   });
 });
 

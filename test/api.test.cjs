@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
+process.env.CORS_ORIGINS = 'https://allowed.example';
 test('health and invalid visitor registration', async () => {
   const app = require('../server');
   const server = app.listen(0, '127.0.0.1');
@@ -64,4 +65,68 @@ test('hosted data routes require private pilot access', async () => {
       else process.env[key] = value;
     }
   }
+});
+
+test('CORS rejects disallowed origins without permissive headers and allows same-origin / allowlisted', async () => {
+  const app = require('../server');
+  const server = app.listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const base = 'http://127.0.0.1:' + server.address().port;
+    const post = (origin, body) => fetch(base + '/api/checkin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Origin: origin },
+      body: JSON.stringify(body),
+    });
+
+    // Disallowed cross-origin write: rejected, no CORS headers, never a 500.
+    const evil = await post('https://evil.example', {});
+    assert.equal(evil.status, 403);
+    assert.equal(evil.headers.get('access-control-allow-origin'), null);
+    assert.equal(evil.headers.get('access-control-allow-credentials'), null);
+
+    // Disallowed preflight: no permissive CORS headers.
+    const pre = await fetch(base + '/api/checkin', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' },
+    });
+    assert.equal(pre.headers.get('access-control-allow-origin'), null);
+    assert.equal(pre.headers.get('access-control-allow-methods'), null);
+
+    // Same-origin browser write (the production failure): reaches validation, not the CORS error.
+    const same = await post(base, {});
+    assert.equal(same.headers.get('access-control-allow-origin'), base);
+    assert.equal(same.status, 400);
+
+    // Explicitly allowlisted origin is allowed and echoed.
+    const allowed = await post('https://allowed.example', {});
+    assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://allowed.example');
+    assert.equal(allowed.status, 400);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('checkin reports truthful notification state (no SMS claim)', async () => {
+  const app = require('../server');
+  const fs2 = require('node:fs');
+  const path2 = require('node:path');
+  const html = fs2.readFileSync(path2.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.equal(/notified via Slack\/SMS/i.test(html), false);
+  for (const f of ['index.html', 'app.js']) {
+    const src = fs2.readFileSync(path2.join(__dirname, '..', f), 'utf8');
+    assert.equal(/notified via Slack|SMS alert was sent|texted your host/i.test(src), false, f + ' must not claim SMS delivery');
+  }
+  const server = app.listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const base = 'http://127.0.0.1:' + server.address().port;
+    const res = await fetch(base + '/api/checkin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Test Visitor', phone: '5550100123', purpose: 'Meeting', host: 'Test Host' }),
+    });
+    assert.equal(res.status, 201);
+    const body = await res.json();
+    assert.ok(body.notify === 'none' || body.notify === 'slack');
+    assert.equal(body.notify, process.env.SLACK_WEBHOOK_URL ? 'slack' : 'none');
+  } finally { server.closeAllConnections(); await new Promise(r => server.close(r)); }
 });
