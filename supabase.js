@@ -1,4 +1,5 @@
 'use strict';
+const accountAuth = require('./google-auth');
 /* Minimal Supabase PostgREST client — zero deps, global fetch (Node 18+).
  * Credentials come ONLY from env: SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY.
  * Never hardcode keys in this file. When unconfigured, sbConfigured() is
@@ -13,14 +14,15 @@ function sbCfg() {
 }
 
 function sbConfigured() {
-  return sbCfg().ok;
+  return accountAuth.enabled ? accountAuth.configured : sbCfg().ok;
 }
 
 function sbHeaders(extra) {
-  const { key } = sbCfg();
+  const { key } = accountAuth.enabled ? accountAuth.credentials() : sbCfg();
+  const token = accountAuth.enabled ? accountAuth.credentials().token : key;
   return {
     apikey: key,
-    Authorization: `Bearer ${key}`,
+    Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
     Accept: 'application/json',
     ...extra,
@@ -28,7 +30,8 @@ function sbHeaders(extra) {
 }
 
 async function sbRequest(table, { method = 'GET', params = {}, body } = {}) {
-  const { url, ok } = sbCfg();
+  const { url, ok } = accountAuth.enabled ? { url: accountAuth.credentials().base, ok: true } : sbCfg();
+  if (accountAuth.enabled) { if (table !== 'guest_passes') throw new Error('Unexpected account table'); table = 'guest_passes_accounts'; }
   if (!ok) throw new Error('supabase: not configured (set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY)');
   const u = new URL(`${url}/rest/v1/${encodeURIComponent(table)}`);
   for (const [k, v] of Object.entries(params)) {
