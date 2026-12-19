@@ -1,4 +1,15 @@
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  let session;
+  try { const response = await fetch('/auth/session', { cache: 'no-store' }); if (!response.ok) throw new Error(); session = await response.json(); }
+  catch { document.body.textContent = 'Connection unavailable. Reload to retry securely.'; return; }
+  const accountMode = session.mode === 'google';
+  if (accountMode && !session.signedIn) { location.replace('/auth/login'); return; }
+  if (accountMode) {
+    const logout = document.createElement('form');
+    logout.method = 'POST'; logout.action = '/auth/logout';
+    const button = document.createElement('button'); button.type = 'submit'; button.textContent = 'Sign out';
+    logout.appendChild(button); document.body.prepend(logout);
+  }
   const checkinScreen = document.getElementById('checkin-screen');
   const passScreen = document.getElementById('pass-screen');
   const checkinForm = document.getElementById('checkin-form');
@@ -38,10 +49,11 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const getOfflineQueue = () => {
+    if (accountMode) return [];
     try { return JSON.parse(localStorage.getItem(OFFLINE_KEY)) || []; }
     catch { return []; }
   };
-  const setOfflineQueue = (q) => localStorage.setItem(OFFLINE_KEY, JSON.stringify(q));
+  const setOfflineQueue = (q) => { if (!accountMode) localStorage.setItem(OFFLINE_KEY, JSON.stringify(q)); };
 
   const showToast = (title, message) => {
     toastTitle.textContent = title;
@@ -93,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderLedger(Array.isArray(j.passes) ? j.passes : [], getOfflineQueue());
     } catch (e) {
       renderLedger([], getOfflineQueue());
-      showToast('⚠️ Backend unreachable', 'Showing offline fallback queue. Check-ins will be queued locally.');
+      showToast('⚠️ Backend unreachable', accountMode ? 'Nothing is saved offline in account mode. Reconnect and retry.' : 'Showing offline fallback queue. Check-ins will be queued locally.');
     }
   };
 
@@ -153,6 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
       checkinForm.reset();
       loadLedger();
     } catch (err) {
+      if (accountMode) { showToast('Check-in not saved', 'Reconnect or sign in again and retry.'); return; }
       // Offline fallback queue, clearly labeled — no QR without the backend.
       const q = getOfflineQueue();
       q.push({ name, host, phone, purpose, queued_at: new Date().toISOString() });
