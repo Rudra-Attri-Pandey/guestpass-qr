@@ -11,6 +11,7 @@ const path = require('path');
 const fs = require('fs');
 const net = require('net');
 const crypto = require('crypto');
+const accountAuth = require('./google-auth');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -21,7 +22,7 @@ const { sbConfigured, sbInsert, sbList, sbGet, sbUpdate } = require('./supabase'
 const APP_DIR = __dirname;
 const DATA_DIR = path.join(APP_DIR, 'data');
 const LEDGER_FILE = path.join(DATA_DIR, 'ledger.json');
-const SLACK_WEBHOOK_URL = (process.env.SLACK_WEBHOOK_URL || '').trim();
+const SLACK_WEBHOOK_URL = accountAuth.enabled ? '' : (process.env.SLACK_WEBHOOK_URL || '').trim();
 
 // Supabase PostgREST is the source of truth when configured; JSON file (dev) otherwise.
 const USE_SB = sbConfigured();
@@ -95,14 +96,16 @@ app.use(express.json({ limit: '10kb' }));
 app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, max: 120, standardHeaders: 'draft-7' }));
 
 
+app.use('/auth/', rateLimit({ windowMs: 15 * 60 * 1000, max: 120, standardHeaders: 'draft-7' }));
+accountAuth.install(app);
 const accessPassword = process.env.APP_ACCESS_PASSWORD || '';
 const hosted = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
-const requireAccess = hosted || Boolean(accessPassword);
+const requireAccess = accountAuth.enabled || hosted || Boolean(accessPassword);
 const accessEnabled = accessPassword.length >= 24;
 const expectedAccess = crypto.createHash('sha256').update(`operator:${accessPassword}`).digest();
 
 app.use('/api', (req, res, next) => {
-  if (!requireAccess || (req.method === 'GET' && req.path === '/health')) return next();
+  if (accountAuth.enabled || !requireAccess || (req.method === 'GET' && req.path === '/health')) return next();
   if (!accessEnabled) {
     return res.status(503).json({ error: 'Private pilot access has not been configured.' });
   }
@@ -115,7 +118,7 @@ app.use('/api', (req, res, next) => {
 });
 
 // Sensitive-file guard: never expose secrets, store, or server internals.
-const SENSITIVE = /(\.env(\.|$)|package(-lock)?\.json|\.gitignore|(^|\/)server\.js$|(^|\/)supabase\.js$|(^|\/)db\.js$|\.map$|(^|\/)data\/|ledger\.json)/i;
+const SENSITIVE = /(\.env(\.|$)|package(-lock)?\.json|\.gitignore|(^|\/)server\.js$|(^|\/)supabase\.js$|(^|\/)google-auth\.js$|(^|\/)firebase-token\.js$|(^|\/)account-schema\.sql$|(^|\/)db\.js$|\.map$|(^|\/)data\/|ledger\.json)/i;
 app.use((req, res, next) => {
   if (SENSITIVE.test(req.path)) return res.status(404).json({ error: 'Not found' });
   next();
