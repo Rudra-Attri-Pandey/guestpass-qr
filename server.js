@@ -96,6 +96,7 @@ app.use(express.json({ limit: '10kb' }));
 app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, max: 120, standardHeaders: 'draft-7' }));
 
 
+app.use('/auth/', rateLimit({ windowMs: 15 * 60 * 1000, max: 120, standardHeaders: 'draft-7' }));
 accountAuth.install(app);
 const accessPassword = process.env.APP_ACCESS_PASSWORD || '';
 const hosted = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
@@ -117,7 +118,7 @@ app.use('/api', (req, res, next) => {
 });
 
 // Sensitive-file guard: never expose secrets, store, or server internals.
-const SENSITIVE = /(\.env(\.|$)|package(-lock)?\.json|\.gitignore|(^|\/)server\.js$|(^|\/)supabase\.js$|(^|\/)google-auth\.js$|(^|\/)account-schema\.sql$|(^|\/)db\.js$|\.map$|(^|\/)data\/|ledger\.json)/i;
+const SENSITIVE = /(\.env(\.|$)|package(-lock)?\.json|\.gitignore|(^|\/)server\.js$|(^|\/)supabase\.js$|(^|\/)google-auth\.js$|(^|\/)firebase-token\.js$|(^|\/)account-schema\.sql$|(^|\/)db\.js$|\.map$|(^|\/)data\/|ledger\.json)/i;
 app.use((req, res, next) => {
   if (SENSITIVE.test(req.path)) return res.status(404).json({ error: 'Not found' });
   next();
