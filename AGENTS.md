@@ -80,3 +80,8 @@ webhook and no Supabase; it only checks health and rejected validation.
 - `git status` shows no `.env`, `data/`, logs or `node_modules`
 - The board row is updated in `ROOM.md` and an entry is appended to
   `docs/JOURNAL.md`
+
+## Launch remediation (18 Dec 2026)
+
+- Launch remediation (18 Dec 2026): same-origin browser CORS is accepted on any deployment host; `CORS_ORIGINS` is only a cross-origin allowlist and disallowed state-changing requests get HTTP 403 (not 500). Hosted deployments require `APP_ACCESS_PASSWORD` (24+ random chars, Basic user `operator`) on data routes; without it they return 503. Slack is the only notification channel (best-effort, skipped when `SLACK_WEBHOOK_URL` is unset); there is no SMS and the UI now reports the real delivery state. Production verification is pending redeploy and env setup.
+- Run `node --test test/api.test.cjs` before committing API changes; tests set `CORS_ORIGINS` explicitly for the CORS regression test.

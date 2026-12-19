@@ -85,3 +85,20 @@ is missing or too short, hosted data routes return HTTP 503.
 The password grants access to the shared pilot dataset. Give it only to
 trusted operators. A public launch needs an isolated demo using synthetic
 records, or accounts with per-user authorization.
+
+---
+
+## Launch readiness check (18 Dec 2026)
+
+- **Live app:** https://guestpass-qr.vercel.app
+- **Source:** https://github.com/Rudra-Attri-Pandey/guestpass-qr
+- **Screenshots:** ![Dashboard](docs/screenshots/dashboard.png)
+
+  _Genuine capture of this app running against synthetic data during the launch audit on 18 Dec 2026; not a mockup. Promotional graphics are stored separately and labeled as promotional._
+- **Tests:** `npm install` then `node --test test/api.test.cjs`. The same command runs in CI on every push.
+- **Deployment status:** the CORS/auth remediation in this branch is **not yet deployed to production**. Local and CI results are local evidence only; hosted verification is pending a redeploy.
+
+- **Verified locally:** validation, collision-free pass IDs, check-in / checkout / ledger / host search, and real QR PNGs served by `GET /api/pass/:id/qr` all work against the local JSON-file store with synthetic visitors.
+- **Fixed in this change:** the confirmation screen no longer claims "notified via Slack/SMS". Slack is the only notification channel, is best-effort, and is skipped when `SLACK_WEBHOOK_URL` is unset; `POST /api/checkin` now returns `notify: "slack" | "none"` and the UI states the real delivery result. There is no SMS integration.
+- **Private pilot access (required in production):** hosted deployments require HTTP Basic auth configured with `APP_ACCESS_PASSWORD` (random, 24+ chars, username `operator`). The health endpoint stays public and omits record counts while private access is active. Without the variable, hosted data routes return `503` — the current hosted deployment is in that state until configured and redeployed.
+- **Known limitations:** no realtime updates, no SMS/Twilio, no multi-tenant accounts, and no export/download endpoint. The shared pilot password grants access to the whole dataset; a public demo needs synthetic data or per-user authorization.

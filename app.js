@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const passGuestName = document.getElementById('pass-guest-name');
   const passHostName = document.getElementById('pass-host-name');
   const passId = document.getElementById('pass-id');
+  const passNotifyNote = document.getElementById('pass-notify-note');
   const passQrImg = document.getElementById('pass-qr-img');
   const btnResetCheckin = document.getElementById('btn-reset-checkin');
 
@@ -137,6 +138,11 @@ document.addEventListener('DOMContentLoaded', () => {
       passGuestName.textContent = pass.name;
       passHostName.textContent = pass.host;
       passId.textContent = `ID: ${pass.id}`;
+      if (passNotifyNote) {
+        passNotifyNote.textContent = j.notify === 'slack'
+          ? 'Check-in saved. A Slack alert was requested for your host (best-effort; no SMS is sent).'
+          : 'Check-in saved. Slack alerts are not configured, so your host was not notified automatically - please tell them directly.';
+      }
       if (passQrImg) {
         passQrImg.src = `/api/pass/${encodeURIComponent(pass.id)}/qr`;
         passQrImg.style.display = 'block';
@@ -153,6 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setOfflineQueue(q);
       passGuestName.textContent = name;
       passHostName.textContent = host;
+      if (passNotifyNote) passNotifyNote.textContent = 'Check-in queued offline - your host has not been notified yet.';
       passId.textContent = 'Queued offline — QR available once reconnected';
       if (passQrImg) passQrImg.style.display = 'none';
       checkinScreen.classList.add('hidden');

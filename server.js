@@ -26,7 +26,7 @@ const SLACK_WEBHOOK_URL = (process.env.SLACK_WEBHOOK_URL || '').trim();
 // Supabase PostgREST is the source of truth when configured; JSON file (dev) otherwise.
 const USE_SB = sbConfigured();
 
-const CORS_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:3014')
+const CORS_ORIGINS = (process.env.CORS_ORIGINS || '')
   .split(',').map((s) => s.trim()).filter(Boolean);
 
 const app = express();
@@ -55,13 +55,42 @@ app.use(helmet({
   },
   crossOriginEmbedderPolicy: false,
 }));
-app.use(cors({
-  origin: (origin, cb) => {
-    if (!origin) return cb(null, true); // same-origin / curl / non-browser
-    if (CORS_ORIGINS.includes(origin)) return cb(null, true);
-    return cb(new Error('CORS origin not allowed'));
-  },
+// Same-origin checks use deployment configuration, never request-supplied
+// Host or X-Forwarded-* headers. Local development uses the actual loopback
+// socket's port; other custom origins require the explicit CORS_ORIGINS list.
+function isSameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  const hosted = Boolean(process.env.VERCEL || process.env.VERCEL_ENV) ||
+    process.env.NODE_ENV === 'production';
+  if (hosted) {
+    const domains = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL];
+    if (process.env.VERCEL_ENV !== 'preview') {
+      domains.push(process.env.VERCEL_PROJECT_PRODUCTION_URL, 'guestpass-qr.vercel.app');
+    }
+    return domains.some(domain => domain && origin === 'https://' + domain);
+  }
+  const local = req.socket.localAddress;
+  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(local)) return false;
+  const protocol = req.socket.encrypted ? 'https' : 'http';
+  const port = req.socket.localPort;
+  return ['localhost', '127.0.0.1', '[::1]'].some(host =>
+    origin === new URL(protocol + '://' + host + ':' + port).origin);
+}
+function isAllowedOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  return isSameOrigin(req) || CORS_ORIGINS.includes(origin);
+}
+app.use(cors((req, cb) => {
+  cb(null, { origin: isAllowedOrigin(req) ? (req.headers.origin || false) : false });
 }));
+// Defense-in-depth: never process a state-changing request from a disallowed origin.
+app.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  if (isAllowedOrigin(req)) return next();
+  return res.status(403).json({ error: 'Cross-origin request rejected.' });
+});
 app.use(express.json({ limit: '10kb' }));
 app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, max: 120, standardHeaders: 'draft-7' }));
 
@@ -226,6 +255,8 @@ app.post('/api/checkin', async (req, res) => {
   notifySlack(pass); // fire-and-forget (async, never awaited to fail)
   return res.status(201).json({
     pass: { id: pass.id, name: pass.name, host: pass.host, checked_in_at: pass.checked_in_at, status: pass.status },
+    // Honest capability flag: Slack alerts are best-effort and the only channel; no SMS exists.
+    notify: SLACK_WEBHOOK_URL ? 'slack' : 'none',
   });
 });
 
